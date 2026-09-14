@@ -152,9 +152,9 @@ This project was initially created to be used with a custom websocket server in 
 2. Connect your Streamerbot to your broadcasting software and Twitch account, using
    the [Initial Setup Guide](https://docs.streamer.bot/get-started/setup). Optionally, you can log in on a secondary Twitch account to let it function as your chat bot.
 
-3. Copy the raw file of [StreamerbotSpotifyActions](https://github.com/19EB/spicetify-websocket-client/blob/main/resources/StreamerbotSpotifyActions).
+3. Download the file [StreamerbotSpotifyActions](https://github.com/19EB/spicetify-websocket-client/releases/download/v1.1.0/StreamerbotSpotifyActions).
 
-4. Click `Import` and paste the raw file in the dialog box.
+4. Click `Import` and drag the raw file into the dialog box.
 
 ![Screenshot of import](resources/image-3.png)
 
