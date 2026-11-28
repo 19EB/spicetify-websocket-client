@@ -74,11 +74,17 @@ func debuggerUp(port int) bool {
 	return httpGetJSON(fmt.Sprintf("http://127.0.0.1:%d/json/version", port), &version) == nil
 }
 
-// Waits for a page target matching pattern, then connects to it.
-func attach(port int, pattern *regexp.Regexp, timeout time.Duration) (*session, error) {
+var errSpotifyGone = fmt.Errorf("Spotify is not running")
+
+// Waits for a page target matching pattern, then connects to it. When alive is given it
+// is checked between polls, so a closed Spotify ends the wait instead of timing out.
+func attach(port int, pattern *regexp.Regexp, timeout time.Duration, alive func() bool) (*session, error) {
 	deadline := time.Now().Add(timeout)
 
 	for {
+		if alive != nil && !alive() {
+			return nil, errSpotifyGone
+		}
 		var targets []cdpTarget
 		if err := httpGetJSON(fmt.Sprintf("http://127.0.0.1:%d/json/list", port), &targets); err == nil {
 			for _, t := range targets {

@@ -66,7 +66,10 @@ for (const target of targets) {
   if (target.goarch) env.GOARCH = target.goarch;
 
   const outfile = join("..", OUT_DIR, target.out);
-  execFileSync(go, ["build", "-trimpath", "-ldflags=-s -w", "-o", outfile, "."], {
+  // GUI subsystem on Windows so no console window appears; [host] debug opens one.
+  const isWindows = target.goos ? target.goos === "windows" : process.platform === "win32";
+  const ldflags = isWindows ? "-ldflags=-s -w -H windowsgui" : "-ldflags=-s -w";
+  execFileSync(go, ["build", "-trimpath", ldflags, "-o", outfile, "."], {
     cwd: GO_DIR,
     env,
     stdio: "inherit",

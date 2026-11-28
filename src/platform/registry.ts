@@ -11,7 +11,7 @@ export interface ServiceRegistry {
   _map: Map<symbol, unknown>;
 }
 
-interface Fiber {
+export interface Fiber {
   return?: Fiber | null;
   child?: Fiber | null;
   sibling?: Fiber | null;
@@ -34,7 +34,7 @@ const isRegistry = (value: unknown): value is ServiceRegistry => {
   );
 };
 
-const findFiberRoot = (): Fiber | null => {
+export const findFiberRoot = (): Fiber | null => {
   const nodes = document.querySelectorAll("div, main, body");
   for (let i = 0; i < nodes.length && i < 500; i++) {
     for (const key of Object.keys(nodes[i])) {

@@ -106,7 +106,7 @@ The host is a single executable, so there is nothing to install.
 
 **Note**: Spotify only accepts the remote debugging flag at launch, and allows one instance at a time. If Spotify is already running, the host closes and reopens it, so playback stops for a few seconds. Set `restart = false` under `[spotify]` to make it stop with an error instead.
 
-Once connected, Spotify's log output appears in the terminal. Keep the window open so the client is reinjected whenever Spotify reloads. If you close it, the client keeps running until Spotify next reloads.
+On Windows the host runs in the background with no window, reinjects the client whenever Spotify reloads, and exits shortly after Spotify is closed. Errors are shown in a message box. Set `debug = true` under `[host]` to open a console window with the host and Spotify log output; closing that window stops the host. On macOS and Linux the host logs to the terminal that started it.
 
 ### Configuration
 
@@ -132,7 +132,13 @@ Settings are read from `websocket-client.ini` next to the executable. A differen
 | `restart` | `true` | Restart Spotify when the debug port is not open |
 | `executable` | auto-detected | Path to Spotify, if it is not found automatically |
 
-**Note**: While the host runs, Spotify listens on a local debug port. It is not reachable from other machines, but any program on your computer can use it to control Spotify. Change the port with `debugPort`, or close the terminal window when you are done.
+`[host]`
+
+| Key | Default | Description |
+|---|---|---|
+| `debug` | `false` | Show a console window with log output (Windows) |
+
+**Note**: While the host runs, Spotify listens on a local debug port. It is not reachable from other machines, but any program on your computer can use it to control Spotify. Change the port with `debugPort`, or close Spotify when you are done.
 
 ### Troubleshooting
 

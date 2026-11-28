@@ -1,12 +1,20 @@
 // Standalone entry point. Injected into Spotify by the CDP host (see host/), with no
-// Spicetify present: settings arrive as a plain object from the host's .ini file, and
-// the default notifier writes to the console, which the host mirrors to the terminal.
+// Spicetify present: settings arrive as a plain object from the host's .ini file.
+// Notifications show as Spotify's own snackbar and also go to the console, which the
+// host mirrors to its debug console.
 
-import { bootstrapPlatform } from "../platform";
+import { bootstrapPlatform, findSnackbar } from "../platform";
 import { createStaticSettingsProvider, setSettingsProvider } from "../config/provider";
+import { notify, setNotifier } from "../log/notify";
 import { WebsocketClient } from "../websocket/client";
 
 const LOG_PREFIX = "[ws-client]";
+
+setNotifier((message, isError) => {
+    if (isError) console.error(`${LOG_PREFIX} ${message}`);
+    else console.log(`${LOG_PREFIX} ${message}`);
+    findSnackbar()?.enqueueSnackbar(message, { variant: isError ? "error" : "default" });
+});
 
 async function main() {
     const config = globalThis.__WS_CLIENT_CONFIG__ ?? {};
@@ -44,4 +52,5 @@ if (previous) {
 
 main().catch((error) => {
     console.error(`${LOG_PREFIX} failed to start`, error);
+    notify("Websocket client could not start", true);
 });

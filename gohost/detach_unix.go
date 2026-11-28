@@ -11,3 +11,5 @@ import (
 func detach(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 }
+
+func hideWindow(cmd *exec.Cmd) *exec.Cmd { return cmd }

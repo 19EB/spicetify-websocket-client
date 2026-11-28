@@ -29,9 +29,14 @@ instance. So if Spotify is already running, the host CLOSES AND REOPENS IT. Your
 playback will stop for a few seconds. Set  restart = false  in the [spotify] section
 if you would rather it refuse than restart Spotify for you.
 
-Once connected you will see Spotify's log lines in the terminal window. Leave the
-window open: it re-injects the client whenever Spotify reloads. Closing it leaves the
-client running until Spotify next reloads.
+On Windows the host runs in the background with no window. It re-injects the client
+whenever Spotify reloads, and exits on its own shortly after you close Spotify. Errors
+are shown in a message box. Running start.cmd again replaces the running host, which
+is also how to pick up changes to websocket-client.ini.
+
+To see Spotify's log lines, set  debug = true  in the [host] section. The host then
+opens a console window; closing that window stops the host. On macOS and Linux the
+host always logs to the terminal that started it.
 
 
 NOTES
@@ -40,7 +45,7 @@ NOTES
   30 seconds between attempts. It keeps retrying indefinitely.
 - While running, Spotify listens on a local debug port (127.0.0.1:9223 by default). It
   is not reachable from other machines, but any program on this computer could use it
-  to control Spotify. Change it with debugPort, and close the window when you are done
+  to control Spotify. Change it with debugPort, and close Spotify when you are done
   if that matters to you.
 - Nothing about your Spotify installation is modified. Stop the host and everything is
   back to normal on the next Spotify restart.
@@ -62,6 +67,7 @@ Connects but your app sees nothing
     Check the endpoint in the .ini matches your server's path exactly.
 `;
 
-export const startCmd = ["@echo off", 'cd /d "%~dp0"', "spotify-ws-host.exe", "if errorlevel 1 pause", ""].join("\r\n");
+// The exe has no console of its own, so start it detached and let this window close.
+export const startCmd = ["@echo off", 'cd /d "%~dp0"', 'start "" spotify-ws-host.exe', ""].join("\r\n");
 
 export const startSh = ["#!/usr/bin/env bash", 'cd "$(dirname "$0")"', "exec ./spotify-ws-host", ""].join("\n");

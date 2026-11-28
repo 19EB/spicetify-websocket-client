@@ -48,7 +48,7 @@ func findSpotifyExecutable() string {
 func spotifyRunning() bool {
 	switch runtime.GOOS {
 	case "windows":
-		out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq Spotify.exe").Output()
+		out, err := hideWindow(exec.Command("tasklist", "/FI", "IMAGENAME eq Spotify.exe")).Output()
 		return err == nil && strings.Contains(strings.ToLower(string(out)), "spotify.exe")
 	default:
 		return exec.Command("pgrep", "-x", "Spotify").Run() == nil
@@ -58,7 +58,7 @@ func spotifyRunning() bool {
 func killSpotify() {
 	switch runtime.GOOS {
 	case "windows":
-		_ = exec.Command("taskkill", "/F", "/IM", "Spotify.exe").Run()
+		_ = hideWindow(exec.Command("taskkill", "/F", "/IM", "Spotify.exe")).Run()
 	default:
 		_ = exec.Command("pkill", "-x", "Spotify").Run()
 	}

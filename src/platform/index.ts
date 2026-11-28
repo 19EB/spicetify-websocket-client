@@ -6,6 +6,8 @@ import { getRegistry, listServices } from "./registry";
 
 export { Player, Platform } from "./player";
 export { URI, SpotifyUri, URI_TYPES } from "./uri";
+export { findSnackbar } from "./snackbar";
+export type { Snackbar, SnackbarVariant } from "./snackbar";
 export type { UriType } from "./uri";
 export {
   findRegistry,

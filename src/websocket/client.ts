@@ -183,7 +183,7 @@ export class WebsocketClient {
             console.log('Connection Error');
             // Only announce the first failure, so a long retry loop stays quiet.
             if (this.reconnectAttempts === 0) {
-                notify("Websocket connection error");
+                notify("Websocket connection error", true);
             }
             this.setConnectionStatus(WebsocketConnectionStatus.CONNECTION_ERROR);
         };

@@ -46,6 +46,9 @@ type clientSettings struct {
 	ReconnectMaxDelay int    `json:"websocketReconnectMaxDelayMs"`
 }
 
+// Set from [host] debug. When false the Windows build has no console at all.
+var debug bool
+
 func logf(format string, args ...any)  { fmt.Printf("[host] "+format+"\n", args...) }
 func warnf(format string, args ...any) { fmt.Fprintf(os.Stderr, "[host] "+format+"\n", args...) }
 
@@ -69,14 +72,12 @@ func firstExisting(paths ...string) string {
 	return ""
 }
 
-func loadConfig(path string) iniFile {
+func loadConfig(path string) (iniFile, bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		warnf("no config at %s, using defaults", path)
-		return iniFile{}
+		return iniFile{}, false
 	}
-	logf("config: %s", path)
-	return parseIni(string(data))
+	return parseIni(string(data)), true
 }
 
 // A client.js next to the binary wins over the embedded copy.
@@ -197,9 +198,24 @@ func run() error {
 		}
 	}
 
-	config := loadConfig(configPath)
+	config, found := loadConfig(configPath)
 	websocketSection := config.section("websocket")
 	spotifySection := config.section("spotify")
+
+	// Hidden by default; the console only exists when debug is on. Nothing is logged
+	// before this point, since there would be nowhere for it to go.
+	debug = boolean(config.section("host"), "debug", false)
+	if debug {
+		showConsole()
+	}
+
+	replacePreviousInstance()
+
+	if found {
+		logf("config: %s", configPath)
+	} else {
+		warnf("no config at %s, using defaults", configPath)
+	}
 
 	settings := clientSettings{
 		Address:           str(websocketSection, "address", defaultAddress),
@@ -234,7 +250,7 @@ func run() error {
 	}
 	injection := fmt.Sprintf("globalThis.__WS_CLIENT_CONFIG__ = %s;\n%s", encoded, bundle)
 
-	s, err := attach(debugPort, xpuiPattern, attachTimeout)
+	s, err := attach(debugPort, xpuiPattern, attachTimeout, nil)
 	if err != nil {
 		return err
 	}
@@ -257,10 +273,13 @@ func run() error {
 			return nil
 		case <-s.done():
 			logf("session lost, reattaching...")
-			next, err := attach(debugPort, xpuiPattern, attachTimeout)
+			// The debug port survives page reloads and closes with Spotify.
+			next, err := attach(debugPort, xpuiPattern, attachTimeout, func() bool { return debuggerUp(debugPort) })
 			if err != nil {
-				warnf("reattach failed: %v", err)
-				return err
+				// Closing Spotify is the normal way to stop a hidden host, so exit
+				// quietly rather than reporting an error.
+				logf("spotify is gone (%v), exiting", err)
+				return nil
 			}
 			if err := prepareSession(next, injection); err != nil {
 				warnf("reinject failed: %v", err)
@@ -275,6 +294,9 @@ func run() error {
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintf(os.Stderr, "[host] fatal: %v\n", err)
+		// Hidden, this is the only way to see the error. In debug it also keeps the
+		// console open long enough to read it, since the window closes with the process.
+		showError(err.Error())
 		os.Exit(1)
 	}
 }

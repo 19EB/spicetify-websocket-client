@@ -6,7 +6,7 @@
 // Output (dist-standalone/):
 //   spotify-ws-host.exe   self-contained host with the client embedded
 //   websocket-client.ini  config, copied from the example if not already present
-//   start.cmd             launcher that keeps the window open on failure
+//   start.cmd             launcher that starts the host in the background
 //   README.txt
 //
 // For archives to attach to a GitHub release, use `npm run release` instead: this
