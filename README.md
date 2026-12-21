@@ -73,6 +73,39 @@ If the extension was installed successfully, a websocket icon should appear at t
 
 ![Image of spotify play bar with websocket button](resources/image-2.png)
 
+### Updating the extension
+
+Your settings (address, port, endpoint and so on) are stored by Spotify, so they are kept when you update.
+
+**Installed from the Spicetify Marketplace**
+
+The Marketplace loads the latest version of the extension every time Spotify starts, so there is nothing to do: restart Spotify after a new release and you are up to date. It can take up to a day before a new release reaches everyone, because the download goes through a cache.
+
+**Installed manually**
+
+1. Close Spotify.
+
+2. Download the latest [`spicetify-websocket-client.js`](https://github.com/19EB/spicetify-websocket-client/blob/main/spicetify-websocket-client.js).
+
+3. Replace the old file with the new one in the Spicetify extensions folder:
+   - Windows: `C:\Users\<user_name>\AppData\Roaming\spicetify\Extensions\`
+   - Linux / macOS: `~/.config/spicetify/Extensions/`
+
+   Keep the file name `spicetify-websocket-client.js`, so it matches the name you enabled with `spicetify config` during installation.
+
+4. Open Terminal and run the following command to apply the change:
+```bash
+spicetify apply
+```
+
+5. Open Spotify. The websocket icon should appear at the bottom right as before.
+
+**Running standalone**
+
+See [Updating the standalone host](#updating-the-standalone-host).
+
+If you use the Streamer.bot integration, also [update the Streamer.bot actions](#updating-the-streamerbot-actions) to the same release.
+
 ## Fixing Spicetify after Spotify's update
 Run the following command in Terminal.
 ```bash
@@ -110,6 +143,16 @@ The host is a single executable, so there is nothing to install.
 **Note**: Spotify only accepts the remote debugging flag at launch, and allows one instance at a time. If Spotify is already running, the host closes and reopens it, so playback stops for a few seconds. Set `restart = false` under `[spotify]` to make it stop with an error instead.
 
 On Windows the host runs in the background with no window, reinjects the client whenever Spotify reloads, and exits shortly after Spotify is closed. Errors are shown in a message box. Set `debug = true` under `[host]` to open a console window with the host and Spotify log output; closing that window stops the host. On macOS and Linux the host logs to the terminal that started it.
+
+### Updating the standalone host
+
+1. Close Spotify. On Windows the host stops on its own shortly after Spotify is closed. On macOS and Linux, stop it in the terminal that started it with `Ctrl+C`.
+
+2. Download the standalone package for your platform from the [latest release](https://github.com/19EB/spicetify-websocket-client/releases/latest) and unzip it to a new folder.
+
+3. Copy your settings from the old `websocket-client.ini` into the new one. Copy the values rather than replacing the whole file, so you also get any new options the release adds.
+
+4. Start Spotify with `start.cmd` (Windows) or `spotify-ws-host` (macOS/Linux) from the new folder, and update any shortcut you made to point to it. You can delete the old folder once everything works.
 
 ### Configuration
 
