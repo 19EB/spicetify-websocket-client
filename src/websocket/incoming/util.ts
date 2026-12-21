@@ -16,16 +16,6 @@ export function spotifyUrlToUri(input: string) {
     return `spotify:${type}:${id}`;
 }
 
-export function spotifyUritoId(uri: string) {
-    const match = uri.match(
-        /spotify:(track:[a-zA-Z0-9]+)/
-    );
-    if (!match) return null;
-
-    const [, id] = match;
-    return id;
-}
-
 export function toSpicetifyContextTracks(contextTracks: ContextTrack[]) {
     const tracks: Spicetify.ContextTrack[] = contextTracks.map((track) => {
         const spicetifyTrack: Spicetify.ContextTrack = {
@@ -61,14 +51,15 @@ export function toPlayerTrack(spicetifyPlayerTrack: Spicetify.PlayerTrack | null
         uri: spicetifyPlayerTrack.uri,
         name: spicetifyPlayerTrack.name,
         mediaType: spicetifyPlayerTrack.mediaType,
-        duration: spicetifyPlayerTrack.duration.milliseconds,
+        // Local files, podcast episodes and ads can lack album, duration or artists.
+        duration: spicetifyPlayerTrack.duration?.milliseconds ?? 0,
         album: {
-            uri: spicetifyPlayerTrack.album.uri,
-            name: spicetifyPlayerTrack.album.name,
-            images: convertSpicetifyImagesEntities(spicetifyPlayerTrack.album.images),
+            uri: spicetifyPlayerTrack.album?.uri ?? "",
+            name: spicetifyPlayerTrack.album?.name ?? "",
+            images: convertSpicetifyImagesEntities(spicetifyPlayerTrack.album?.images),
         },
-        
-        artists: spicetifyPlayerTrack.artists,
+
+        artists: spicetifyPlayerTrack.artists ?? [],
         images: spicetifyPlayerTrack.images,
     };
 
@@ -121,6 +112,11 @@ export function safeParseUri(uri: string | null): SpotifyUri | null {
     } catch {
         return null;
     }
+}
+
+// Returns the value as a finite number, accepting numeric strings like "0.5", or null.
+export function toNumber(value: unknown): number | null {
+    return isNumber(value) ? Number(value) : null;
 }
 
 export function isNumber(value: unknown): boolean {

@@ -1,46 +1,26 @@
 import { WEBSOCKET_EVENT_TYPES, WebsocketAction, WebsocketMessageGuard } from "./types";
-import { WebsocketResponse } from "../outgoing/types";
 import { WebsocketClient } from "../client";
 import { Player } from "../../platform";
+import { rejectRequest, runAndRespond } from "./respond";
 
 type SetShufflePayload = {
     state?: boolean;
 }
 
-function setShuffle(state : boolean) {
-    Player.setShuffle(state);
-}
-
-function respond(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.SET_SHUFFLE>) {
-    const callback = websocketMessage.callback;
-
-    if (callback == undefined || callback === true) {
-        const state = websocketMessage.payload.state;
-        const requestId = websocketMessage.requestId;
-        const isValidPayload = typeof state === "boolean";
-
-        const response: WebsocketResponse<SetShufflePayload> = {
-            eventName: "Response",
-            status: isValidPayload ? "ok" :  "error",
-            requestName: WEBSOCKET_EVENT_TYPES.SET_SHUFFLE,
-            requestId: requestId,
-            message: isValidPayload ? undefined : `The given value ${state} is invalid. Falling back to default state 'true'.`,
-            payload: {
-                state: state
-            }
-        };
-
-        websocketClient.sendWebsocketMessage(response);
-    }
-}
-
 function handleRequest(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.SET_SHUFFLE>) {
-   setShuffle(websocketMessage.payload.state);
-   respond(websocketClient, websocketMessage);
+    const state = websocketMessage.payload.state;
+
+    // Validate before touching Spotify, so a bad value never changes anything.
+    if (typeof state !== "boolean") {
+        rejectRequest<SetShufflePayload>(websocketClient, websocketMessage,
+            `Invalid value ${JSON.stringify(state)} for "state". Expected true or false.`, { state });
+        return;
+    }
+
+    return runAndRespond<SetShufflePayload>(websocketClient, websocketMessage, () => Player.setShuffle(state), { state }, "Failed to set shuffle");
 }
 
-
-export const SetShuffleAction : WebsocketAction = {
+export const SetShuffleAction: WebsocketAction = {
     requestName: WEBSOCKET_EVENT_TYPES.SET_SHUFFLE,
     execute: (message, websocketClient) => handleRequest(websocketClient, message)
 }

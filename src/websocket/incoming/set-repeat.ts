@@ -1,41 +1,24 @@
 import { WEBSOCKET_EVENT_TYPES, WebsocketAction, WebsocketMessageGuard } from "./types";
-import { WebsocketResponse } from "../outgoing/types";
 import { WebsocketClient } from "../client";
 import { Player } from "../../platform";
+import { rejectRequest, runAndRespond } from "./respond";
+import { toNumber } from "./util";
 
 type SetRepeatPayload = {
-    mode?: 0 | 1 | 2;
-}
-
-function setRepeat(mode: number) {
-    Player.setRepeat(mode);
-}
-
-function validateAndRespond(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.SET_REPEAT>) {
-    const mode = websocketMessage.payload.mode;
-    const requestId = websocketMessage.requestId;
-    const callback = websocketMessage.callback;
-    const isValidPayload = (mode === 0 || mode === 1 || mode === 2);
-
-    if(callback == undefined || callback === true) {
-        const response: WebsocketResponse<SetRepeatPayload> = {
-            eventName: "Response",
-            status: isValidPayload ? "ok" : "error",
-            requestName: WEBSOCKET_EVENT_TYPES.SET_REPEAT,
-            requestId: requestId,
-            message: isValidPayload ? undefined : `The given value ${mode} is invalid. Falling back to default mode 0.`,
-            payload: {
-                mode
-            }
-        };
-
-        websocketClient.sendWebsocketMessage(response);
-    }
+    mode?: number;
 }
 
 function handleRequest(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.SET_REPEAT>) {
-    setRepeat(websocketMessage.payload.mode);
-    validateAndRespond(websocketClient, websocketMessage);
+    const mode = toNumber(websocketMessage.payload.mode);
+
+    if (mode !== 0 && mode !== 1 && mode !== 2) {
+        rejectRequest<SetRepeatPayload>(websocketClient, websocketMessage,
+            `Invalid value ${JSON.stringify(websocketMessage.payload.mode)} for "mode". Expected 0 (off), 1 (context) or 2 (track).`,
+            { mode: websocketMessage.payload.mode });
+        return;
+    }
+
+    return runAndRespond<SetRepeatPayload>(websocketClient, websocketMessage, () => Player.setRepeat(mode), { mode }, "Failed to set repeat");
 }
 
 export const SetRepeatAction: WebsocketAction = {

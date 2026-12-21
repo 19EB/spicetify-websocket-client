@@ -1,35 +1,13 @@
-import { WEBSOCKET_EVENT_TYPES, WebsocketAction } from "./types";
-import { WebsocketResponse } from "../outgoing/types";
+import { WEBSOCKET_EVENT_TYPES, WebsocketAction, WebsocketMessageGuard } from "./types";
 import { WebsocketClient } from "../client";
-import { WebsocketMessageGuard } from "./types";
 import { Player } from "../../platform";
-
-function play() {
-    Player.play();
-}
-
-function respond(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.PLAY>) {
-    const requestId = websocketMessage.requestId;
-    const callback = websocketMessage.callback;
-
-    if (callback == undefined || callback === true) {
-        const response : WebsocketResponse<null> = {
-            eventName: "Response",
-            status: "ok",
-            requestName: WEBSOCKET_EVENT_TYPES.PLAY,
-            requestId: requestId
-        };
-
-        websocketClient.sendWebsocketMessage(response);
-    }
-}
+import { runAndRespond } from "./respond";
 
 function handleRequest(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.PLAY>) {
-    play();
-    respond(websocketClient, websocketMessage);
+    return runAndRespond(websocketClient, websocketMessage, () => Player.play(), undefined, "Failed to play");
 }
 
 export const PlayAction: WebsocketAction = {
     requestName: WEBSOCKET_EVENT_TYPES.PLAY,
-    execute: (message, websocketClient) =>  handleRequest(websocketClient, message)
+    execute: (message, websocketClient) => handleRequest(websocketClient, message)
 }

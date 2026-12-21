@@ -41,7 +41,10 @@ const previous = globalThis.__WS_CLIENT_STANDALONE__;
 if (previous) {
     console.log(`${LOG_PREFIX} replacing previous standalone client`);
     try {
-        previous.disconnect();
+        // dispose() also removes the old client's player listeners. Clients injected
+        // before it existed only have disconnect().
+        if (typeof previous.dispose === "function") previous.dispose();
+        else previous.disconnect();
     } catch (error) {
         console.warn(`${LOG_PREFIX} failed to stop previous client`, error);
     }

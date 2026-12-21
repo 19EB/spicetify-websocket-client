@@ -12,6 +12,7 @@ function handleRequest(websocketClient: WebsocketClient, websocketMessage: Webso
         eventName: "Response",
         status: currentTrack ? "ok" : "error",
         requestName: WEBSOCKET_EVENT_TYPES.GET_CURRENT_TRACK,
+        requestId: websocketMessage.requestId,
         payload: currentTrack ? currentTrack : undefined,
         message: currentTrack ? undefined : `No current track data available`
     }
@@ -22,4 +23,4 @@ function handleRequest(websocketClient: WebsocketClient, websocketMessage: Webso
 export const GetCurrentTrackAction : WebsocketAction = {
     requestName : WEBSOCKET_EVENT_TYPES.GET_CURRENT_TRACK,
     execute: (message, websocketClient) => handleRequest(websocketClient, message)
-}
+}

@@ -13,12 +13,18 @@ import type {
   PlayerApi,
   PlayerEvent,
   PlayerState,
+  QueueApi,
   Unsubscribe,
 } from "./types";
 
 const playerApi = (): PlayerApi => getService<PlayerApi>("PlayerAPI");
 const playbackApi = (): PlaybackApi => getService<PlaybackApi>("PlaybackAPI");
 const libraryApi = (): LibraryApi => getService<LibraryApi>("LibraryAPI");
+const queueApi = (): QueueApi => {
+  const queue = playerApi()._queue;
+  if (!queue) throw new Error("Spotify's queue service is not available");
+  return queue;
+};
 
 const DEFAULT_SKIP_MS = 15_000;
 const REPEAT_MODES = 3;
@@ -59,7 +65,11 @@ const onUpdate = (event: PlayerEvent) => {
 
   if (!previous) return; // first payload establishes the baseline only
 
-  if (previous.item?.uri !== next.item?.uri) emit("songchange", next);
+  // playbackId changes each time a track starts, so a replay of the same track
+  // (repeat one, or picking it again) also counts as a song change.
+  const trackChanged = previous.item?.uri !== next.item?.uri;
+  const restarted = !!previous.playbackId && !!next.playbackId && previous.playbackId !== next.playbackId;
+  if (trackChanged || restarted) emit("songchange", next);
   if (previous.isPaused !== next.isPaused) emit("onplaypause", next);
   if (previous.positionAsOfTimestamp !== next.positionAsOfTimestamp) emit("onprogress", next);
 };
@@ -79,48 +89,47 @@ export const Player = {
     return playerApi();
   },
 
-  play(): void {
-    void playerApi().resume();
+  play(): Promise<void> {
+    return playerApi().resume();
   },
 
-  pause(): void {
-    void playerApi().pause();
+  pause(): Promise<void> {
+    return playerApi().pause();
   },
 
-  togglePlay(): void {
-    if (Player.isPlaying()) Player.pause();
-    else Player.play();
+  togglePlay(): Promise<void> {
+    return Player.isPlaying() ? Player.pause() : Player.play();
   },
 
   isPlaying(): boolean {
     return !playerApi()._state.isPaused;
   },
 
-  next(): void {
-    void playerApi().skipToNext();
+  next(): Promise<void> {
+    return playerApi().skipToNext();
   },
 
-  back(): void {
-    void playerApi().skipToPrevious();
+  back(): Promise<void> {
+    return playerApi().skipToPrevious();
   },
 
-  skipForward(byMs: number = DEFAULT_SKIP_MS): void {
-    void playerApi().seekForward(byMs);
+  skipForward(byMs: number = DEFAULT_SKIP_MS): Promise<void> {
+    return playerApi().seekForward(byMs);
   },
 
-  skipBack(byMs: number = DEFAULT_SKIP_MS): void {
-    void playerApi().seekBackward(byMs);
+  skipBack(byMs: number = DEFAULT_SKIP_MS): Promise<void> {
+    return playerApi().seekBackward(byMs);
   },
 
   // A non-integer value in 0..1 is a fraction of the track, anything else is absolute
   // milliseconds, matching Spicetify.
-  seek(position: number): void {
+  seek(position: number): Promise<void> {
     const { duration } = playerApi()._state;
     const target =
       !Number.isInteger(position) && position >= 0 && position <= 1
         ? Math.round(position * duration)
         : position;
-    void playerApi().seekTo(target);
+    return playerApi().seekTo(target);
   },
 
   async playUri(uri: string, context: unknown = {}, options: unknown = {}): Promise<void> {
@@ -146,16 +155,16 @@ export const Player = {
     return playbackApi().getVolumeInternal();
   },
 
-  setVolume(level: number): void {
-    void playbackApi().setVolume(level);
+  setVolume(level: number): Promise<void> {
+    return playbackApi().setVolume(level);
   },
 
-  increaseVolume(): void {
-    void playbackApi().raiseVolume();
+  increaseVolume(): Promise<void> {
+    return playbackApi().raiseVolume();
   },
 
-  decreaseVolume(): void {
-    void playbackApi().lowerVolume();
+  decreaseVolume(): Promise<void> {
+    return playbackApi().lowerVolume();
   },
 
   // A zero level counts as muted however it was set, matching Spicetify. Note this can
@@ -164,12 +173,12 @@ export const Player = {
     return Player.getVolume() === 0;
   },
 
-  setMute(muted: boolean): void {
-    void playbackApi().getMuteHelper().setMuted(muted);
+  setMute(muted: boolean): Promise<void> {
+    return playbackApi().getMuteHelper().setMuted(muted);
   },
 
-  toggleMute(): void {
-    Player.setMute(!Player.getMute());
+  toggleMute(): Promise<void> {
+    return Player.setMute(!Player.getMute());
   },
 
   getMuteHelper(): MuteHelper {
@@ -180,24 +189,24 @@ export const Player = {
     return playerApi()._state.shuffle;
   },
 
-  setShuffle(enabled: boolean): void {
-    void playerApi().setShuffle(enabled);
+  setShuffle(enabled: boolean): Promise<void> {
+    return playerApi().setShuffle(enabled);
   },
 
-  toggleShuffle(): void {
-    void playerApi().setShuffle(!playerApi()._state.shuffle);
+  toggleShuffle(): Promise<void> {
+    return playerApi().setShuffle(!playerApi()._state.shuffle);
   },
 
   getRepeat(): number {
     return playerApi()._state.repeat;
   },
 
-  setRepeat(mode: number): void {
-    void playerApi().setRepeat(mode);
+  setRepeat(mode: number): Promise<void> {
+    return playerApi().setRepeat(mode);
   },
 
-  toggleRepeat(): void {
-    void playerApi().setRepeat((playerApi()._state.repeat + 1) % REPEAT_MODES);
+  toggleRepeat(): Promise<void> {
+    return playerApi().setRepeat((playerApi()._state.repeat + 1) % REPEAT_MODES);
   },
 
   // Read from track metadata so the call stays synchronous, matching Spicetify.
@@ -214,15 +223,15 @@ export const Player = {
     return Boolean(contained);
   },
 
-  setHeart(hearted: boolean): void {
+  async setHeart(hearted: boolean): Promise<void> {
     const uri = playerApi()._state.item?.uri;
-    if (!uri) return;
+    if (!uri) throw new Error("No track is currently playing");
     const request = { uris: [uri] };
-    void (hearted ? libraryApi().add(request) : libraryApi().remove(request));
+    await (hearted ? libraryApi().add(request) : libraryApi().remove(request));
   },
 
-  toggleHeart(): void {
-    Player.setHeart(!Player.getHeart());
+  toggleHeart(): Promise<void> {
+    return Player.setHeart(!Player.getHeart());
   },
 
   addEventListener(type: string, listener: Listener): void {
@@ -249,6 +258,13 @@ export const Player = {
   removeEventListener(type: string, listener: Listener): void {
     if (isDerived(type)) {
       derivedListeners.get(type)?.delete(listener);
+      // Once nothing listens to any derived event, drop our own subscription to Spotify too.
+      const anyLeft = [...derivedListeners.values()].some((set) => set.size > 0);
+      if (!anyLeft && updateSubscription) {
+        updateSubscription();
+        updateSubscription = null;
+        lastState = null;
+      }
       return;
     }
     const handles = nativeHandles.get(type);
@@ -259,16 +275,16 @@ export const Player = {
     }
   },
 
-  addToQueue(tracks: Spicetify.ContextTrack[]): void {
-    void playerApi()._queue?.addToQueue(tracks);
+  addToQueue(tracks: Spicetify.ContextTrack[]): Promise<void> {
+    return queueApi().addToQueue(tracks);
   },
 
-  removeFromQueue(tracks: Spicetify.ContextTrack[]): void {
-    void playerApi()._queue?.removeFromQueue(tracks);
+  removeFromQueue(tracks: Spicetify.ContextTrack[]): Promise<void> {
+    return queueApi().removeFromQueue(tracks);
   },
 
-  clearQueue(): void {
-    void playerApi().clearQueue();
+  clearQueue(): Promise<void> {
+    return playerApi().clearQueue();
   },
 
   formatTime(ms: number): string {

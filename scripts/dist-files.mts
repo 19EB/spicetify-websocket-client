@@ -19,7 +19,12 @@ SETUP
 -----
 1. Open websocket-client.ini and set address / port / endpoint to match the websocket
    server you want Spotify to connect to.
-2. Run start.cmd  (or spotify-ws-host.exe directly).
+2. Close Spotify completely, including the tray icon on Windows.
+3. Run start.cmd  (or spotify-ws-host.exe directly). This opens Spotify for you.
+
+IMPORTANT: always open Spotify this way, not from the Start menu, Dock, taskbar or a
+shortcut. If Spotify is opened any other way, the client is not loaded. Pin a shortcut
+to start.cmd and use that instead of your normal Spotify shortcut.
 
 
 WHAT HAPPENS ON FIRST RUN

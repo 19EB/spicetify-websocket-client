@@ -22,6 +22,9 @@ const handleSongChange = (websocketClient: WebsocketClient) => {
   websocketClient.sendWebsocketMessage(objectToSend);
 }
 
+// Returns a function that removes the listener again.
 export const registerSongChangeListener = (websocketClient: WebsocketClient) => {
-  Player.addEventListener("songchange", () => handleSongChange(websocketClient));
-}
+  const listener = () => handleSongChange(websocketClient);
+  Player.addEventListener("songchange", listener);
+  return () => Player.removeEventListener("songchange", listener);
+}

@@ -20,7 +20,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { readmeText, startCmd, startSh } from "./dist-files.mts";
 
 const BUILD_DIR = "dist-standalone";
@@ -83,7 +83,8 @@ const makeZip = (stage: string, out: string) => {
     );
     return;
   }
-  execFileSync("zip", ["-r", "-q", out, "."], { cwd: stage, stdio: "inherit" });
+  // zip runs inside the stage folder, so the output path must be absolute.
+  execFileSync("zip", ["-r", "-q", resolve(out), "."], { cwd: stage, stdio: "inherit" });
 };
 
 // We need GNU tar: --mode is the only way to get an execute bit into the archive from

@@ -1,47 +1,28 @@
 import { WEBSOCKET_EVENT_TYPES, WebsocketAction, WebsocketMessageGuard } from "./types";
-import { WebsocketResponse } from "../outgoing/types";
 import { WebsocketClient } from "../client";
-import { isNumber } from "./util";
 import { Player } from "../../platform";
+import { rejectRequest, runAndRespond } from "./respond";
+import { toNumber } from "./util";
 
 type SetVolumePayload = {
     level?: number;
 }
 
-function setVolume(level: number) {
-    const clamped = Math.max(0, Math.min(level, 1));
-    Player.setVolume(clamped);
-}
-
-function respond(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.SET_VOLUME>) {
-    const callback = websocketMessage.callback;
-
-    if (callback == undefined || callback == true) {
-        const level = websocketMessage.payload.level;
-        const requestId = websocketMessage.requestId;
-        const validPayload = isNumber(level);
-
-        const response: WebsocketResponse<SetVolumePayload> = {
-            eventName: "Response",
-            status: validPayload ? "ok" : "error",
-            requestName: WEBSOCKET_EVENT_TYPES.SET_VOLUME,
-            requestId: requestId,
-            message: validPayload ? undefined : `The given value ${level} is invalid. Falling back to volume level 0`,
-            payload: {
-                level: level
-            }
-        };
-
-        websocketClient.sendWebsocketMessage(response);
-    }
-}
-
 function handleRequest(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.SET_VOLUME>) {
-    setVolume(websocketMessage.payload.level);
-    respond(websocketClient, websocketMessage);
+    const level = toNumber(websocketMessage.payload.level);
+
+    if (level === null) {
+        rejectRequest<SetVolumePayload>(websocketClient, websocketMessage,
+            `Invalid value ${JSON.stringify(websocketMessage.payload.level)} for "level". Expected a number between 0 and 1.`,
+            { level: websocketMessage.payload.level });
+        return;
+    }
+
+    const clamped = Math.max(0, Math.min(level, 1));
+    return runAndRespond<SetVolumePayload>(websocketClient, websocketMessage, () => Player.setVolume(clamped), { level: clamped }, "Failed to set volume");
 }
 
-export const SetVolumeAction : WebsocketAction = {
+export const SetVolumeAction: WebsocketAction = {
     requestName: WEBSOCKET_EVENT_TYPES.SET_VOLUME,
     execute: (message, websocketClient) => handleRequest(websocketClient, message)
 }

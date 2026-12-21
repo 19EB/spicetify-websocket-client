@@ -1,50 +1,27 @@
-import { WEBSOCKET_EVENT_TYPES, WebsocketAction, WebsocketMessage, WebsocketMessageGuard } from "./types";
-import { WebsocketResponse } from "../outgoing/types";
+import { WEBSOCKET_EVENT_TYPES, WebsocketAction, WebsocketMessageGuard } from "./types";
 import { WebsocketClient } from "../client";
-import { safeParseUri } from "./util";
 import { Player } from "../../platform";
+import { rejectRequest, runAndRespond } from "./respond";
+import { safeParseUri } from "./util";
 
 type AddToQueueUriPayload = {
     uri?: string;
 }
 
-function addToQueueUri(uri : string) {
-    Player.addToQueue([{uri : uri}]);
-}
-
 function handleRequest(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.ADD_TO_QUEUE_URI>) {
     const uri = websocketMessage.payload.uri;
-    const requestId = websocketMessage.requestId;
-    const callback = websocketMessage.callback;
-    const trackUri = safeParseUri(uri);
-    let isTrackUri: boolean;
+    const trackUri = typeof uri === "string" ? safeParseUri(uri) : null;
 
-     if (trackUri == null) {
-        isTrackUri = false;
-    } else if (trackUri.type !== "track") {
-        isTrackUri = false;
-    } else {
-        addToQueueUri(uri);
-        isTrackUri = true;
+    if (typeof uri !== "string" || trackUri?.type !== "track") {
+        rejectRequest<AddToQueueUriPayload>(websocketClient, websocketMessage,
+            `Failed to queue URI: ${uri}. Invalid Spotify track URI.`, { uri });
+        return;
     }
 
-    if (callback == undefined || callback === true) {
-        const response: WebsocketResponse<AddToQueueUriPayload> = {
-            eventName: "Response",
-            status: isTrackUri ? "ok" : "error",
-            message: isTrackUri ? undefined : `Failed to queue URI: ${uri}. Invalid Spotify track URI.`,
-            requestName: WEBSOCKET_EVENT_TYPES.ADD_TO_QUEUE_URI,
-            requestId: requestId,
-            payload: {
-                uri: uri
-            }
-        };
-
-        websocketClient.sendWebsocketMessage(response);
-    }
+    return runAndRespond<AddToQueueUriPayload>(websocketClient, websocketMessage, () => Player.addToQueue([{ uri }]), { uri }, `Failed to queue URI ${uri}`);
 }
 
-export const AddToQueueUriAction : WebsocketAction = {
-    requestName : WEBSOCKET_EVENT_TYPES.ADD_TO_QUEUE_URI,
+export const AddToQueueUriAction: WebsocketAction = {
+    requestName: WEBSOCKET_EVENT_TYPES.ADD_TO_QUEUE_URI,
     execute: (message, websocketClient) => handleRequest(websocketClient, message)
 }

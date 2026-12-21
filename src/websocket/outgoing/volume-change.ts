@@ -15,8 +15,9 @@ const sendVolume = (websocketClient: WebsocketClient, level: number) => {
   websocketClient.sendWebsocketMessage(message);
 };
 
+// Returns a function that stops watching the volume again.
 export const registerVolumeChangeListener = (websocketClient: WebsocketClient) => {
-  observeValue<number>({
+  return observeValue<number>({
     read: () => Player.getVolume(),
     emitInitial: false,
     debounceMs: 600,

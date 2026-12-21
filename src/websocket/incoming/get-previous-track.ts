@@ -15,6 +15,7 @@ function handleRequest(websocketClient: WebsocketClient, websocketMessage: Webso
         eventName: "Response",
         status: previousTrack ? "ok" : "error",
         requestName: WEBSOCKET_EVENT_TYPES.GET_PREVIOUS_TRACK,
+        requestId: websocketMessage.requestId,
         payload: previousTrack ? previousTrack : undefined,
         message: previousTrack ? undefined : `No previous track data available`
     }
@@ -25,4 +26,4 @@ function handleRequest(websocketClient: WebsocketClient, websocketMessage: Webso
 export const GetPreviousTracksAction : WebsocketAction = {
     requestName: WEBSOCKET_EVENT_TYPES.GET_PREVIOUS_TRACK,
     execute: (message, websocketClient) => handleRequest(websocketClient, message)
-}
+}

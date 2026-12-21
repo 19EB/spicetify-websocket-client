@@ -1,47 +1,24 @@
-import { WEBSOCKET_EVENT_TYPES, WebsocketAction, WebsocketMessage, WebsocketMessageGuard } from "./types";
-import { WebsocketResponse } from "../outgoing/types";
+import { WEBSOCKET_EVENT_TYPES, WebsocketAction, WebsocketMessageGuard } from "./types";
 import { WebsocketClient } from "../client";
-import { safeParseUri } from "./util";
 import { Player } from "../../platform";
+import { rejectRequest, runAndRespond } from "./respond";
+import { safeParseUri } from "./util";
 
 type PlayUriPayload = {
     uri?: string;
 }
 
-function playUri(uri: string) {
-    Player.playUri(uri);
-}
-
 function handleRequest(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.PLAY_URI>) {
     const uri = websocketMessage.payload.uri;
-    const requestId = websocketMessage.requestId;
-    const callback = websocketMessage.callback;
-    const trackUri = safeParseUri(uri);
-    let isTrackUri: boolean;
+    const trackUri = typeof uri === "string" ? safeParseUri(uri) : null;
 
-    if (trackUri == null) {
-        isTrackUri = false;
-    } else if (trackUri.type !== "track") {
-        isTrackUri = false;
-    } else {
-        playUri(uri);
-        isTrackUri = true;
+    if (typeof uri !== "string" || trackUri?.type !== "track") {
+        rejectRequest<PlayUriPayload>(websocketClient, websocketMessage,
+            `Failed to play URI: ${uri}. Invalid Spotify track URI.`, { uri });
+        return;
     }
 
-    if (callback == undefined || callback === true) {
-        const response: WebsocketResponse<PlayUriPayload> = {
-            eventName: "Response",
-            status: isTrackUri ? "ok" : "error",
-            message: isTrackUri ? undefined : `Failed to play URI: ${uri}. Invalid Spotify track URI.`,
-            requestName: WEBSOCKET_EVENT_TYPES.PLAY_URI,
-            requestId: requestId,
-            payload: {
-                uri: uri
-            }
-        };
-
-        websocketClient.sendWebsocketMessage(response);
-    }
+    return runAndRespond<PlayUriPayload>(websocketClient, websocketMessage, () => Player.playUri(uri), { uri }, `Failed to play URI ${uri}`);
 }
 
 export const PlayUriAction: WebsocketAction = {

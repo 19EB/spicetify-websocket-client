@@ -60,41 +60,24 @@ Create a new file in this folder.
 Example: `toggle-play.ts`
 
 ```ts
-import { WebsocketClient } from "../client";
-import { WebsocketResponse } from "../outgoing/types";
 import { WEBSOCKET_EVENT_TYPES, WebsocketAction, WebsocketMessageGuard } from "./types";
-
-function togglePlay() {
-    Spicetify.Player.togglePlay();
-}
-
-function respond(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.TOGGLE_PLAY>) {
-
-    const requestId = websocketMessage.requestId;
-    const callback = websocketMessage.callback;
-
-    if (callback == undefined || callback === true) {
-        const response : WebsocketResponse<null> = {
-            eventName: "Response",
-            status: "ok",
-            requestName: WEBSOCKET_EVENT_TYPES.TOGGLE_PLAY,
-            requestId: requestId
-        };
-
-        websocketClient.sendWebsocketMessage(response);
-    }
-}
+import { WebsocketClient } from "../client";
+import { Player } from "../../platform";
+import { runAndRespond } from "./respond";
 
 function handleRequest(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.TOGGLE_PLAY>) {
-    togglePlay();
-    respond(websocketClient, websocketMessage);
+    return runAndRespond(websocketClient, websocketMessage, () => Player.togglePlay(), undefined, "Failed to toggle play");
 }
 
-export const TogglePlayAction : WebsocketAction = {
+export const TogglePlayAction: WebsocketAction = {
     requestName: WEBSOCKET_EVENT_TYPES.TOGGLE_PLAY,
     execute: (message, websocketClient) => handleRequest(websocketClient, message)
 };
 ```
+
+`runAndRespond` (in `respond.ts`) waits for Spotify to finish the action, then sends a response that echoes `requestName` and `requestId`: `ok` when the action succeeded, `error` with the reason when it failed or took longer than 10 seconds. It sends nothing when the request has `callback: false`.
+
+If the request carries data, validate it first and call `rejectRequest` for invalid input, so a bad value never reaches Spotify. See `set-volume.ts` for an example.
 
 ### 3. Register the new handler
 
@@ -142,7 +125,8 @@ Example with payload:
 - Keep one incoming event per file.
 - Keep handler files small and focused.
 - Put shared event names and payload types in `types.ts`.
-- Validate or clamp payload values when needed.
+- Validate payload values before calling Spotify, and reject invalid input with `rejectRequest` instead of guessing a fallback.
+- Await the Spotify call (use `runAndRespond`), so the response reports what actually happened.
 - Always register the new action in `../registry.ts`.
 
 ## Checklist
@@ -152,4 +136,4 @@ Example with payload:
 - Create a new handler file in this folder
 - Export a `WebsocketAction`
 - Register the action in `../registry.ts`
-- Send the matching `eventName` and `payload` from the websocket server
+- Send the matching `eventName` and `payload` from the websocket server

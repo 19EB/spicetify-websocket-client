@@ -19,7 +19,10 @@ const handlePlayPauseChange = (websocketClient: WebsocketClient) => {
     websocketClient.sendWebsocketMessage(message);
 };
 
+// Returns a function that removes the listener again.
 export const registerPlayPauseChangeListener = (websocketClient: WebsocketClient) => {
-    Player.addEventListener("onplaypause", () => handlePlayPauseChange(websocketClient));
+    const listener = () => handlePlayPauseChange(websocketClient);
+    Player.addEventListener("onplaypause", listener);
+    return () => Player.removeEventListener("onplaypause", listener);
 
-};
+};

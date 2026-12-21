@@ -18,6 +18,7 @@ function handleRequest(websocketClient: WebsocketClient, websocketMessage: Webso
         eventName: "Response",
         status: nextItems ? "ok" : "error",
         requestName: WEBSOCKET_EVENT_TYPES.GET_NEXT_TRACKS,
+        requestId: websocketMessage.requestId,
         payload: {
             tracks :  nextTracks
         },
@@ -31,4 +32,4 @@ function handleRequest(websocketClient: WebsocketClient, websocketMessage: Webso
 export const GetNextTracksAction : WebsocketAction = {
     requestName: WEBSOCKET_EVENT_TYPES.GET_NEXT_TRACKS,
     execute: (message, websocketClient) => handleRequest(websocketClient, message)
-}
+}

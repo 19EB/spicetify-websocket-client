@@ -86,6 +86,9 @@ The standalone build runs the same client without Spicetify. A small host progra
 > [!IMPORTANT]
 > Like Spicetify, this requires Spotify installed directly from their website. If your current Spotify installation is from the Microsoft Store, uninstall it and reinstall directly from [Spotify](https://www.spotify.com/download) by clicking <ins>Download directly from Spotify</ins>.
 
+> [!WARNING]
+> Close Spotify completely before you start, including the tray icon on Windows. Always open Spotify by running `start.cmd` (Windows) or `spotify-ws-host` (macOS/Linux), not from the Start menu, Dock, taskbar or a shortcut. If Spotify is opened any other way, the client is not loaded.
+
 ### Setup
 
 1. Download the standalone package from [Releases](https://github.com/19EB/spicetify-websocket-client/releases) and unzip it.
@@ -100,7 +103,7 @@ endpoint = /
 startOnLaunch = true
 ```
 
-3. Run `start.cmd` on Windows, or the `spotify-ws-host` binary on macOS and Linux.
+3. Make sure Spotify is closed, then run `start.cmd` on Windows, or the `spotify-ws-host` binary on macOS and Linux. This opens Spotify for you. From now on, use this file instead of your normal Spotify shortcut, for example by pinning a shortcut to it.
 
 The host is a single executable, so there is nothing to install.
 

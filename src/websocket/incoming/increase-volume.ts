@@ -1,34 +1,13 @@
-import { WebsocketClient } from "../client";
-import { WebsocketResponse } from "../outgoing/types";
 import { WEBSOCKET_EVENT_TYPES, WebsocketAction, WebsocketMessageGuard } from "./types";
+import { WebsocketClient } from "../client";
 import { Player } from "../../platform";
-
-function increaseVolume() {
-    Player.increaseVolume();
-}
-
-function respond(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.INCREASE_VOLUME>) {
-    const requestId = websocketMessage.requestId;
-    const callback = websocketMessage.callback;
-
-    if(callback == undefined || callback === true) {
-        const response: WebsocketResponse<null> = {
-            eventName: "Response", 
-            status: "ok", 
-            requestName: WEBSOCKET_EVENT_TYPES.INCREASE_VOLUME,
-            requestId: requestId
-        };
-
-        websocketClient.sendWebsocketMessage(response);
-    }
-}
+import { runAndRespond } from "./respond";
 
 function handleRequest(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.INCREASE_VOLUME>) {
-    increaseVolume();
-    respond(websocketClient, websocketMessage);
+    return runAndRespond(websocketClient, websocketMessage, () => Player.increaseVolume(), undefined, "Failed to increase volume");
 }
 
-export const IncreaseVolumeAction : WebsocketAction = {
+export const IncreaseVolumeAction: WebsocketAction = {
     requestName: WEBSOCKET_EVENT_TYPES.INCREASE_VOLUME,
     execute: (message, websocketClient) => handleRequest(websocketClient, message)
 }

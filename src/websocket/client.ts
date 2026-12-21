@@ -1,5 +1,6 @@
 import {
     defaultReconnect,
+    defaultStartOnLaunch,
     defaultReconnectDelayMs,
     defaultReconnectMaxDelayMs,
     defaultWebsocketAddress,
@@ -9,7 +10,7 @@ import {
 } from "../config/defaults";
 import { getSettingValue } from "../config/provider";
 import { notify } from "../log/notify";
-import { registerEvents, registerListeners } from "./registry";
+import { registerEvents, registerListeners, unregisterListeners } from "./registry";
 import { WebsocketConnectionStatus } from "./types";
 import { WebsocketEvent, WebsocketResponse } from "./outgoing/types";
 import PubSub from "pubsub-js";
@@ -27,7 +28,7 @@ type ReconnectConfig = {
     maxDelayMs: number;
 }
 
-// Settings arrive as strings from the .ini file and from spcr-settings' number inputs.
+// Settings arrive as strings from the .ini file and from the settings page's number inputs.
 const readNumberSetting = (key: string, fallback: number): number => {
     const parsed = Number(getSettingValue<string | number>(key));
     return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
@@ -70,7 +71,7 @@ export class WebsocketClient {
     }
 
     getAutoconnect() {
-        const autoconnect = getSettingValue<boolean>(SETTING_KEYS.startOnLaunch) ?? true;
+        const autoconnect = getSettingValue<boolean>(SETTING_KEYS.startOnLaunch) ?? defaultStartOnLaunch;
         return autoconnect;
     }
 
@@ -110,11 +111,35 @@ export class WebsocketClient {
         this.setConnectionStatus(WebsocketConnectionStatus.NOT_CONNECTED);
     }
 
+    // Settings are read again on every attempt, so a corrected address is picked up
+    // by the next retry without reloading Spotify.
     private openSocket() {
         const config = this.getConfig();
         this.websocketUrl = this.getUrl(config);
-        this.ws = new WebSocket(this.websocketUrl);
+
+        try {
+            this.ws = new WebSocket(this.websocketUrl);
+        } catch (error) {
+            // A malformed address or port makes the constructor throw instead of failing
+            // the connection. Treat it like a failed attempt rather than crashing.
+            this.ws = null;
+            console.error(`Invalid websocket address ${this.websocketUrl}`, error);
+            if (this.reconnectAttempts === 0) {
+                notify(`Invalid websocket address ${this.websocketUrl}, check the address and port settings`, true);
+            }
+            this.setConnectionStatus(WebsocketConnectionStatus.CONNECTION_ERROR);
+            this.scheduleReconnect();
+            return;
+        }
+
         this.initialize();
+    }
+
+    // Disconnects and removes every player listener this client registered. Used when a
+    // new client replaces this one, so the old one leaves nothing running.
+    public dispose() {
+        this.disconnect();
+        unregisterListeners();
     }
 
     // Detaches handlers before closing so the outgoing socket cannot trigger a reconnect.
@@ -146,7 +171,10 @@ export class WebsocketClient {
 
         const { enabled, delayMs, maxDelayMs } = this.getReconnectConfig();
         if (!enabled) {
-            this.setConnectionStatus(WebsocketConnectionStatus.NOT_CONNECTED);
+            // Keep showing a connection error; "not connected" would hide why it stopped.
+            if (this.status !== WebsocketConnectionStatus.CONNECTION_ERROR) {
+                this.setConnectionStatus(WebsocketConnectionStatus.NOT_CONNECTED);
+            }
             return;
         }
 

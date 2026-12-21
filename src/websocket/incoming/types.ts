@@ -102,7 +102,7 @@ export type WebsocketMessageGuard<K extends WEBSOCKET_EVENT_TYPES> = {
 export type WebsocketAction = {
     [K in WEBSOCKET_EVENT_TYPES]: {
         requestName: K;
-        execute: (message: WebsocketMessageGuard<K>, websocketClient: WebsocketClient) => void;
+        execute: (message: WebsocketMessageGuard<K>, websocketClient: WebsocketClient) => void | Promise<void>;
     }
 }[WEBSOCKET_EVENT_TYPES];
 

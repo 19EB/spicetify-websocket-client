@@ -46,18 +46,33 @@ import { WebsocketClient } from "./client";
 import { registerPlayPauseChangeListener } from "./outgoing/play-pause-changed";
 import { registerVolumeChangeListener } from "./outgoing/volume-change";
 
-let listenersRegistered = false;
+// Undo functions for the registered listeners; empty while none are registered.
+let unregisterFns: (() => void)[] = [];
 
 export const registerListeners = (websocketClient: WebsocketClient) => {
-    if (listenersRegistered) {
+    if (unregisterFns.length > 0) {
         return;
     }
 
-    registerPlayPauseChangeListener(websocketClient);
-    registerSongChangeListener(websocketClient);
-    registerQueueChangeListener(websocketClient);
-    registerVolumeChangeListener(websocketClient);
-    listenersRegistered = true;
+    unregisterFns = [
+        registerPlayPauseChangeListener(websocketClient),
+        registerSongChangeListener(websocketClient),
+        registerQueueChangeListener(websocketClient),
+        registerVolumeChangeListener(websocketClient),
+    ];
+}
+
+// Removes every listener registerListeners added, so a replaced client leaves nothing behind.
+export const unregisterListeners = () => {
+    const fns = unregisterFns;
+    unregisterFns = [];
+    for (const unregister of fns) {
+        try {
+            unregister();
+        } catch (error) {
+            console.error("Failed to remove a player listener", error);
+        }
+    }
 }
 
 const eventHandlers: WebsocketAction[] = [
@@ -119,14 +134,29 @@ export const registerEvents = (websocketClient: WebsocketClient) => {
         return;
     }
 
-    ws.onmessage = function (message) {
+    ws.onmessage = async function (message) {
+        // Kept outside the try, so an error response can still name the request it answers.
+        let requestName: string | undefined;
+        let requestId: string | undefined;
+
         try {
             const { data } = message;
             const parsed: WebsocketMessage = JSON.parse(data);
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+                throw new Error("Message must be a JSON object");
+            }
+
+            requestName = typeof parsed.requestName === "string" ? parsed.requestName : undefined;
+            requestId = parsed.requestId ?? undefined;
+
+            // Requests without data may leave out the payload; handlers can rely on an object.
+            if (!parsed.payload || typeof parsed.payload !== "object") {
+                (parsed as { payload: object }).payload = {};
+            }
 
             const foundAction = eventHandlers.find(action => action.requestName === parsed.requestName);
             if (foundAction && isActionForMessage(foundAction, parsed)) {
-                foundAction.execute(parsed, websocketClient);
+                await foundAction.execute(parsed, websocketClient);
             } else {
                 console.log(`No handler found for event type: ${parsed.requestName}`);
                 websocketClient.sendWebsocketMessage(
@@ -145,9 +175,11 @@ export const registerEvents = (websocketClient: WebsocketClient) => {
                 {
                     eventName: "Response",
                     status: "error",
-                    message: `Error handling message: ${error instanceof Error ? error.message : String(error)}`
+                    message: `Error handling message: ${error instanceof Error ? error.message : String(error)}`,
+                    requestName: requestName ?? "Unknown",
+                    requestId,
                 }
             );
         }
     };
-}
+}

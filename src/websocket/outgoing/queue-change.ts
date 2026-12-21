@@ -26,6 +26,9 @@ const handleQueueChange = (websocketClient: WebsocketClient) => {
     }
 }
 
+// Returns a function that removes the listener again.
 export const registerQueueChangeListener = (websocketClient: WebsocketClient) => {
-    Player.addEventListener("queue_update", () => handleQueueChange(websocketClient));
+    const listener = () => handleQueueChange(websocketClient);
+    Player.addEventListener("queue_update", listener);
+    return () => Player.removeEventListener("queue_update", listener);
 }

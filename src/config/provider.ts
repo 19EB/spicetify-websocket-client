@@ -1,4 +1,4 @@
-// Settings port. The Spicetify build backs this with spcr-settings, the standalone
+// Settings port. The Spicetify build backs this with LocalStorage (see settings-section.tsx), the standalone
 // build with values read from an .ini file by the host.
 
 export interface SettingsProvider {

@@ -1,36 +1,20 @@
-import { WebsocketClient } from "../client";
-import { WebsocketResponse } from "../outgoing/types";
 import { WEBSOCKET_EVENT_TYPES, WebsocketAction, WebsocketMessageGuard } from "./types";
+import { WebsocketClient } from "../client";
 import { Player } from "../../platform";
+import { runAndRespond } from "./respond";
 
-function playPreviousSong() {
-    Player.skipBack(99999999);
-    Player.back();
-}
-
-function respond(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.PREVIOUS_SONG>) {
-
-    const requestId = websocketMessage.requestId;
-    const callback = websocketMessage.callback; 
-
-    if (callback == undefined || callback === true) {
-        const response : WebsocketResponse<null> = {
-            eventName: "Response",
-            status: "ok",
-            requestName: WEBSOCKET_EVENT_TYPES.PREVIOUS_SONG,
-            requestId: requestId
-        };
-
-        websocketClient.sendWebsocketMessage(response);
-    }
+// Jump to the start of the track first, so back() always goes to the previous song
+// instead of restarting the current one.
+async function playPreviousSong() {
+    await Player.skipBack(99999999);
+    await Player.back();
 }
 
 function handleRequest(websocketClient: WebsocketClient, websocketMessage: WebsocketMessageGuard<WEBSOCKET_EVENT_TYPES.PREVIOUS_SONG>) {
-    playPreviousSong();
-    respond(websocketClient, websocketMessage);
+    return runAndRespond(websocketClient, websocketMessage, playPreviousSong, undefined, "Failed to go to the previous song");
 }
 
-export const PreviousSongAction : WebsocketAction = {
+export const PreviousSongAction: WebsocketAction = {
     requestName: WEBSOCKET_EVENT_TYPES.PREVIOUS_SONG,
     execute: (message, websocketClient) => handleRequest(websocketClient, message)
 }
