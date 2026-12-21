@@ -161,7 +161,7 @@ This project was initially created to be used with a custom websocket server in 
 2. Connect your Streamerbot to your broadcasting software and Twitch account, using
    the [Initial Setup Guide](https://docs.streamer.bot/get-started/setup). Optionally, you can log in on a secondary Twitch account to let it function as your chat bot.
 
-3. Download the file [StreamerbotSpotifyActions](https://github.com/19EB/spicetify-websocket-client/releases/download/v1.1.0/StreamerbotSpotifyActions).
+3. Download the file [StreamerbotSpotifyActions](https://github.com/19EB/spicetify-websocket-client/releases/download/v1.2.1/StreamerbotSpotifyActions) from the [latest release](https://github.com/19EB/spicetify-websocket-client/releases/latest).
 
 4. Click `Import` and drag the raw file into the dialog box.
 
@@ -193,6 +193,32 @@ If you are running [standalone](#running-standalone-without-spicetify), there is
 The imported actions in Streamerbot intuitively do what their name suggests. Most of these are triggered by their corresponding chat command. You can disable the functions you don't want by either disabling their corresponding commands in the `Commands` section or by disabling the actions themselves. By default, chat commands that control your spotify in any way have been restricted to only you and your Twitch moderators.
 
 Do **NOT** disable or alter `Process event`, `Handshake`, `Spicetify event signal`, `Spicetify response signal`, `Spicetify response signal var` or `Spotify Controls`. These are all part of core processes that make the bot function.
+
+### Updating the Streamer.bot actions
+
+When a new release includes an updated `StreamerbotSpotifyActions` file, update your Streamer.bot setup as follows. Update the Spotify extension (or the standalone host) to the same release as well: the actions and the extension are made to work together, and mixing versions can make requests fail or go unanswered.
+
+1. **Note your own changes.** Importing replaces the existing Spotify actions and commands with the new versions, so anything you changed in them is reset. Write down what you customized, for example:
+   - the trigger of `Song Request Redeem` (your Twitch Channel Point Reward)
+   - command names, aliases, permissions and cooldowns under `Commands` > `Spotify integration`
+   - actions or commands you disabled
+   - the address, port and endpoint of the `Spicetify Websocket` server under `Servers/Clients` > `Custom WebSocket Servers`
+
+2. **Make a backup (recommended).** Close Streamer.bot and copy its `data` folder, which is next to `Streamer.bot.exe`, to a safe place. To undo the update later, close Streamer.bot and put that copy back.
+
+3. **Download the new file.** Get [StreamerbotSpotifyActions](https://github.com/19EB/spicetify-websocket-client/releases/latest/download/StreamerbotSpotifyActions) from the [latest release](https://github.com/19EB/spicetify-websocket-client/releases/latest).
+
+4. **Import it.** Open Streamer.bot, click `Import` and drag the file into the dialog box, just like during the first installation. Check that the list shows the Spotify actions and commands, then click `Import`.
+
+5. **Check the result.**
+   - Go to `Actions & Queues` > `Actions` and open the `Spotify Integration` group. Make sure there is only one of each action. If you see duplicates, delete the old ones and keep the newly imported ones.
+   - Go to `Commands` and make sure the commands in the `Spotify integration` group are enabled. Re-apply any names, permissions or cooldowns you changed in step 1.
+   - If you use song requests through channel points, open the `Song Request Redeem` action and make sure its **Triggers** box still contains your Channel Point Reward. If not, add it again as described in step 7 of the installation above.
+   - Go to `Servers/Clients` > `Custom WebSocket Servers` and make sure `Spicetify Websocket` is running, has ✅ `Auto Start` enabled and uses the same address, port and endpoint as the settings of the Spotify extension.
+
+6. **Restart and reconnect.** Restart Streamer.bot so the updated code is compiled and loaded, then reconnect Spotify (or simply restart it) so Streamer.bot receives the current player state.
+
+7. **Test it.** Type `!song` in your Twitch chat. If the bot replies with the current song, the update worked. If it doesn't, open the newest log file in the `logs` folder next to `Streamer.bot.exe` and look for errors that mention `Spicetify`.
 
 ## Websocket settings and API
 
