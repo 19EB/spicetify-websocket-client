@@ -7,7 +7,7 @@
 
 import * as esbuild from "esbuild";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const OUT_DIR = "dist-standalone";
@@ -60,6 +60,31 @@ await esbuild.build({
 const go = findGo();
 console.log(`\nusing ${go}`);
 
+// Windows resources (icon and version info) are compiled into a .syso file, which
+// `go build` links in automatically for the matching GOOS/GOARCH. go-winres is fetched
+// by `go run` on first use. macOS and Linux executables have no embedded icon.
+const ICON = join("..", "resources", "spotify.ico");
+const VERSION = JSON.parse(readFileSync("package.json", "utf8")).version as string;
+const goArchOf = (nodeArch: string) => (nodeArch === "x64" ? "amd64" : nodeArch === "ia32" ? "386" : nodeArch);
+
+const writeWindowsResources = (goarch: string) => {
+  execFileSync(
+    go,
+    [
+      "run", "github.com/tc-hib/go-winres@v0.3.3", "simply",
+      "--arch", goarch,
+      "--icon", ICON,
+      "--manifest", "none",
+      "--product-name", "Spotify Websocket Client",
+      "--file-description", "Spotify Websocket Client host",
+      "--product-version", VERSION,
+      "--file-version", VERSION,
+      "--original-filename", "spotify-ws-host.exe",
+    ],
+    { cwd: GO_DIR, stdio: "inherit", env: { ...process.env, GOOS: "", GOARCH: "" } },
+  );
+};
+
 for (const target of targets) {
   const env = { ...process.env };
   if (target.goos) env.GOOS = target.goos;
@@ -68,6 +93,7 @@ for (const target of targets) {
   const outfile = join("..", OUT_DIR, target.out);
   // GUI subsystem on Windows so no console window appears; [host] debug opens one.
   const isWindows = target.goos ? target.goos === "windows" : process.platform === "win32";
+  if (isWindows) writeWindowsResources(target.goarch || goArchOf(process.arch));
   const ldflags = isWindows ? "-ldflags=-s -w -H windowsgui" : "-ldflags=-s -w";
   execFileSync(go, ["build", "-trimpath", ldflags, "-o", outfile, "."], {
     cwd: GO_DIR,
@@ -80,6 +106,11 @@ for (const target of targets) {
     const size = (statSync(built).size / 1024 / 1024).toFixed(1);
     console.log(`  ${target.out}  ${size} MB${target.goos ? `  (${target.goos}/${target.goarch})` : ""}`);
   }
+}
+
+// Generated per build; leaving it would only go stale.
+for (const arch of ["amd64", "386", "arm64"]) {
+  rmSync(join(GO_DIR, `rsrc_windows_${arch}.syso`), { force: true });
 }
 
 console.log("\nnative host built");
