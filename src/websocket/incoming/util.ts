@@ -3,15 +3,16 @@ import { ContextTrack } from "./types";
 import { PlayerState } from "../outgoing/types";
 import { Player, SpotifyUri } from "../../platform";
 
+const SPOTIFY_TRACK_URL_REGEX =
+    /(?:spotify:(track):|(?:open|play)\.spotify\.com\/(?:intl-[a-zA-Z-]+\/)?(?:embed(?:-legacy)?\/)?(track)\/)([a-zA-Z0-9]{22})(?![a-zA-Z0-9])/;
 
 export function spotifyUrlToUri(input: string) {
-    const match = input.match(
-        /open\.spotify\.com\/(track)\/([a-zA-Z0-9]+)/
-    );
+    const match = input.trim().match(SPOTIFY_TRACK_URL_REGEX);
 
     if (!match) return null;
 
-    const [, type, id] = match;
+    const [, uriType, urlType, id] = match;
+    const type = uriType ?? urlType;
     return `spotify:${type}:${id}`;
 }
 
