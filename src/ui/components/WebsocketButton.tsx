@@ -1,46 +1,68 @@
 import { WebsocketIcon, getStatusText } from "../icons/WebsocketIcon";
-import { useState } from "react";
-import { WebsocketConnectionStatus } from "../../websocket/types";
 import { useWebsocketStatus } from "../hooks/useWebsocketStatus";
-import { WebsocketDialog } from "./WebsocketDialog";
+import { WebsocketDialogContent } from "./WebsocketDialog";
 import { asyncElement } from "../../dom/await-element";
 import { Platform } from "../../platform";
+import { nameId } from "../../settings.json";
 
 const { React } = Spicetify;
-const { ButtonTertiary: Button, TooltipWrapper } = Spicetify.ReactComponent;
 
 const scrollToSettings = async () => {
-    const websocketSettings = await asyncElement<HTMLElement>("#spicetify-websocket-client");
+    const websocketSettings = await asyncElement<HTMLElement>(`[id="${nameId}"]`);
     if (websocketSettings) {
         websocketSettings.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 }
 
-export const WebsocketButton = () => {
-    const [open, setOpen] = useState<boolean>(false);
+// Prefer Spicetify's History, and fall back to the one resolved from Spotify's
+// service registry, so the button works even if one of them is unavailable.
+const openSettingsPage = () => {
+    const history = Spicetify.Platform?.History ?? Platform.History;
+    history.push("/preferences");
+    setTimeout(scrollToSettings, 500);
+}
 
+const openDialog = () => {
+    Spicetify.PopupModal.display({
+        title: "Websocket client",
+        content: (
+            <WebsocketDialogContent
+                onOpenSettings={() => {
+                    Spicetify.PopupModal.hide();
+                    openSettingsPage();
+                }}
+            />
+        ),
+    });
+}
+
+// Plain fallbacks in case Spicetify cannot resolve these components for the
+// installed Spotify version.
+const FallbackButton = ({ children, onClick }: { children: React.ReactNode; onClick: () => void; buttonSize?: string }) => (
+    <button
+        type="button"
+        onClick={onClick}
+        style={{ background: "transparent", border: "none", padding: 8, cursor: "pointer", display: "flex" }}
+    >
+        {children}
+    </button>
+);
+const FallbackTooltip = ({ children }: { children: React.ReactNode; label: string }) => <>{children}</>;
+
+export const WebsocketButton = () => {
     const status = useWebsocketStatus();
     const statusText = getStatusText(status);
+
+    const Button = Spicetify.ReactComponent?.ButtonTertiary ?? FallbackButton;
+    const TooltipWrapper = Spicetify.ReactComponent?.TooltipWrapper ?? FallbackTooltip;
+
     return (
-        <React.Fragment>
-            {open && <WebsocketDialog onConfirm={async () => {
-                Platform.History.push("/preferences");
-                setTimeout(() => {
-                    scrollToSettings();
-                }, 500);
-                setOpen(false);
-            }} onClose={() => setOpen(false)} titleText="Websocket client" />}
-            <TooltipWrapper label={statusText}>
-                <Button buttonSize="sm" onClick={() => {
-                    if (status !== WebsocketConnectionStatus.CONNECTING) {
-                        setOpen(true);
-                    }
-                }}>
-                    <div style={{ display: "flex", alignItems: "center" }}>
-                        <WebsocketIcon status={status} />
-                    </div>
-                </Button>
-            </TooltipWrapper>
-        </React.Fragment>
+        <TooltipWrapper label={statusText}>
+            <Button buttonSize="sm" aria-label={statusText} onClick={openDialog}>
+                <div style={{ display: "flex", alignItems: "center" }}>
+                    <WebsocketIcon status={status} />
+                </div>
+            </Button>
+        </TooltipWrapper>
     )
 }

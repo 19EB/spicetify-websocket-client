@@ -3,75 +3,73 @@ import { WebsocketConnectionStatus } from "../../websocket/types";
 import { useWebsocketStatus } from "../hooks/useWebsocketStatus";
 
 const { React } = Spicetify;
-const { ButtonPrimary } = Spicetify.ReactComponent;
 
-type DialogProps = {
-    isOpen?: boolean;
-    allowHTML?: boolean;
-    titleText: string;
-    descriptionText?: string;
-    confirmText?: string;
-    cancelText?: string;
-    confirmLabel?: string;
-    onConfirm?: (event?: React.MouseEvent<HTMLButtonElement>) => void;
-    onOpen?: (event?: React.MouseEvent<HTMLButtonElement>) => void;
-    onClose?: (event?: React.MouseEvent<HTMLButtonElement>) => void;
-    onOutside?: (event?: React.MouseEvent<HTMLButtonElement>) => void;
+// The dialog is shown with Spicetify.PopupModal rather than
+// Spicetify.ReactComponent.ConfirmDialog. Since Spotify 1.3.x the confirm dialog no
+// longer carries the `confirmDialog` class names Spicetify looks for, so Spicetify
+// resolves ConfirmDialog to the wrong module and opening it fails. PopupModal is
+// Spicetify's own element and does not depend on Spotify's internals.
+
+const buttonBase: React.CSSProperties = {
+    minWidth: 120,
+    padding: "8px 24px",
+    borderRadius: 9999,
+    border: "none",
+    fontSize: "0.875rem",
+    fontWeight: 700,
+    cursor: "pointer",
 };
 
-const DialogContent = () => {
+type DialogProps = {
+    onOpenSettings: () => void;
+};
+
+export const WebsocketDialogContent = ({ onOpenSettings }: DialogProps) => {
     const status = useWebsocketStatus();
-    const websocketClient = globalThis.websocketClient;
-
-    const confirmText = status === WebsocketConnectionStatus.CONNECTED ? "Disconnect" : "Connect";
-
-    const ButtonComponent = ButtonPrimary;
-    const colorSet = status === WebsocketConnectionStatus.CONNECTED ? "negative" : "announcement";
     // The client is absent if the platform APIs could not be resolved on startup.
-    const buttonFn = status === WebsocketConnectionStatus.CONNECTED ? () => websocketClient?.disconnect() : () => websocketClient?.connect();
+    const websocketClient = globalThis.websocketClient;
+    const isConnected = status === WebsocketConnectionStatus.CONNECTED;
+    const isBusy = status === WebsocketConnectionStatus.CONNECTING;
 
-    return (
-        <div style={{ marginTop: 48, marginBottom: 32, display: "flex", flexDirection: "column", alignItems: "center", gap: "1rem" }}>
-            <WebsocketIcon size={32} status={status} />
-            <span>{getStatusText(status)}</span>
-            <ButtonComponent colorSet={colorSet} buttonSize="lg" onClick={buttonFn}>
-                <div style={{ display: "flex", alignItems: "center" }}>
-                    {confirmText}
-                </div>
-            </ButtonComponent>
-        </div>
-    );
-}
-
-export const WebsocketDialog = Spicetify.React.memo((props: DialogProps) => {
-    const [state, setState] = Spicetify.React.useState(true);
-    const self = document.querySelector(".ReactModalPortal:last-of-type")!;
-    const ConfirmDialog = Spicetify.ReactComponent.ConfirmDialog;
-    const isForwardRef = typeof ConfirmDialog === "function";
-
-    const commonProps = {
-        ...props,
-        isOpen: state,
-        confirmText: "Settings",
-        cancelText: "Close",
-        descriptionText: <DialogContent />,
-        onClose: () => {
-            setState(false);
-            props.onClose?.();
-            self.remove();
-        },
-        onConfirm: () => {
-            setState(false);
-            props.onConfirm?.();
-            self.remove();
-        }
+    const toggleConnection = () => {
+        if (isConnected) websocketClient?.disconnect();
+        else websocketClient?.connect();
     };
 
-    Spicetify.React.useEffect(() => {
-        if (state) {
-            props.onOpen?.();
-        }
-    }, [state]);
-
-    return isForwardRef ? ConfirmDialog(commonProps) : Spicetify.React.createElement(ConfirmDialog, commonProps);
-});
+    return (
+        <div style={{ marginTop: 24, marginBottom: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: "1rem" }}>
+            <WebsocketIcon size={32} status={status} />
+            <span>{getStatusText(status)}</span>
+            {!websocketClient && (
+                <span style={{ color: "var(--text-subdued, #b3b3b3)", fontSize: "0.875rem", textAlign: "center" }}>
+                    The websocket client could not start. See the console for details.
+                </span>
+            )}
+            <button
+                type="button"
+                disabled={!websocketClient || isBusy}
+                onClick={toggleConnection}
+                style={{
+                    ...buttonBase,
+                    background: isConnected ? "#f43f5e" : "#2e77d0",
+                    color: "#fff",
+                    opacity: !websocketClient || isBusy ? 0.5 : 1,
+                }}
+            >
+                {isConnected ? "Disconnect" : "Connect"}
+            </button>
+            <button
+                type="button"
+                onClick={onOpenSettings}
+                style={{
+                    ...buttonBase,
+                    background: "transparent",
+                    color: "var(--text-base, #fff)",
+                    border: "1px solid var(--essential-subdued, #7c7c7c)",
+                }}
+            >
+                Settings
+            </button>
+        </div>
+    );
+};

@@ -1,4 +1,4 @@
-import { SettingsSection } from "spcr-settings";
+import { SettingsSection } from "./settings-section";
 
 import { nameId } from "../settings.json";
 import {
